@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>月白日程表 Moonwhite v2.1 作者@IT豪哥</title>
+    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.7/lunar.min.js"></script>
+    <style>
+        /* --- 变量定义 --- */
+        :root {
+            --bg-body: #f8fafc;
+            --bg-calendar: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #cbd5e1;
+            --cell-hover: #f1f5f9;
+            
+            --c-blue: #2563eb; 
+            --c-red: #ef4444;
+            --c-green: #10b981;
+            --c-orange: #f59e0b;
+            --c-purple: #8b5cf6;
+            --c-gray: #64748b;
+
+            --accent-blue-light: #eff6ff;
+            --badge-rest: #10b981;
+            --badge-work: #ef4444;
+            --today-bg: rgba(37, 99, 235, 0.05); 
+            
+            --modal-bg: #ffffff;
+            --menu-bg: #ffffff;
+            --input-bg: #f8fafc;
+            --input-text: #0f172a;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+
+            --other-month-opacity: 0.3; 
+        }
+
+        body.dark-theme {
+            --bg-body: #0f172a;
+            --bg-calendar: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --cell-hover: rgba(255, 255, 255, 0.05);
+            
+            --c-blue: #60a5fa;
+            --c-red: #f87171;
+            --c-green: #34d399;
+            --c-orange: #fbbf24;
+            --c-purple: #a78bfa;
+            --c-gray: #94a3b8;
+
+            --accent-blue-light: rgba(96, 165, 250, 0.2);
+            --badge-rest: #34d399;
+            --badge-work: #f87171;
+            --today-bg: rgba(96, 165, 250, 0.1);
+
+            --modal-bg: #1e293b;
+            --menu-bg: #1e293b;
+            --input-bg: rgba(0,0,0,0.3);
+            --input-text: #ffffff;
+            --shadow-color: rgba(0, 0, 0, 0.5);
+            background-image: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: color 0.3s;
+        }
+
+        /* --- 头部布局 --- */
+        header {
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--bg-calendar);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 4px 15px -5px var(--shadow-color);
+            z-index: 20;
+            flex-shrink: 0;
+            gap: 20px;
+        }
+
+        .header-left-group { display: flex; align-items: center; gap: 15px; flex: 1; min-width: 0; }
+
+        .nav-controls { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        
+        .year-quick-btn {
+            background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary);
+            width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; line-height: 1; transition: all 0.2s; padding-bottom: 2px;
+        }
+        .year-quick-btn:hover { border-color: var(--c-blue); color: var(--c-blue); background: var(--cell-hover); }
+
+        .date-trigger {
+            font-size: 1.5rem; font-weight: 700; color: var(--text-primary);
+            cursor: pointer; padding: 4px 8px; border-radius: 6px;
+            transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+            white-space: nowrap;
+        }
+        .date-trigger:hover { background: var(--cell-hover); color: var(--c-blue); }
+        .date-trigger::after { content: '▼'; font-size: 0.8rem; opacity: 0.4; margin-top: 2px; }
+
+        .date-popover {
+            position: absolute; top: 120%; left: 0;
+            background: var(--modal-bg); border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px var(--shadow-color);
+            border-radius: 12px; padding: 20px; z-index: 100;
+            display: none; flex-direction: column; gap: 15px; width: 300px;
+        }
+        .date-popover.show { display: flex; animation: fadeIn 0.15s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        .popover-row { display: flex; align-items: center; gap: 10px; }
+        .popover-input {
+            width: 100px; padding: 8px; font-weight: bold;
+            background: var(--input-bg); border: 1px solid var(--border-color);
+            color: var(--input-text); border-radius: 6px;
+            font-size: 1.1rem; text-align: center; outline: none;
+        }
+        .popover-input:focus { border-color: var(--c-blue); }
+        .popover-label { white-space: nowrap; font-size: 1rem; color: var(--text-secondary); }
+
+    /* 应用标题 */
+        .app-title {
+            font-size: 1.5rem; font-weight: 800; 
+            padding: 4px 12px; border-radius: 6px; color: var(--c-blue); background: var(--accent-blue-light);
+            display: flex; align-items: center; gap: 8px;
+            cursor: text; user-select: text; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .app-logo {
+            height: 26px;
+            width: auto;
+            object-fit: contain;
+            border-radius: 4px;
+            flex-shrink: 0;
+            user-select: none;
+        }
+        body.batch-mode .app-title { display: none; }
+        .version-tag { font-size: 0.9rem; font-weight: 400; opacity: 0.8; font-family: monospace; color: var(--text-secondary); }
+        
+        @media (max-width: 900px) {
+            .app-title { display: none; }
+        }
+
+        /* 右侧按钮组 */
+        .controls { display: flex; justify-content: flex-end; gap: 10px; position: relative; align-items: center; flex-shrink: 0; }
+        .controls button {
+            background: transparent; border: 2px solid var(--border-color); color: var(--text-primary);
+            padding: 8px 12px; cursor: pointer; border-radius: 8px; transition: all 0.2s;
+            font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; justify-content: center;
+            white-space: nowrap;
+        }
+        .controls button:hover { border-color: var(--c-blue); color: var(--c-blue); background: var(--cell-hover); }
+        .controls button:disabled { opacity: 0.3; cursor: not-allowed; border-color: var(--border-color) !important; color: var(--text-secondary) !important; background: transparent !important; }
+
+        .controls button.btn-today {
+            background-color: var(--accent-blue-light); border-color: var(--accent-blue-light); color: var(--c-blue);
+            width: 64px; 
+        }
+        
+        /* --- 日历主体 --- */
+        .calendar-container { flex: 1; min-height: 0 ;padding: 15px; overflow-y: auto; display: flex; flex-direction: column; }
+        .weekdays {
+            display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; padding: 10px 0;
+            color: var(--text-secondary); font-weight: 700; font-size: 1rem; flex-shrink: 0;
+            position: sticky; top: 0; background: var(--bg-body); z-index: 5; border-bottom: 1px solid var(--border-color);
+        }
+        .days-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(110px, auto); 
+            gap: 1px; background-color: var(--border-color); border: 1px solid var(--border-color); 
+            border-radius: 12px; overflow: hidden; flex-shrink: 0; 
+        }
+        .day-cell {
+            background-color: var(--bg-calendar); position: relative; padding: 6px; cursor: pointer;
+            transition: background 0.1s; display: flex; flex-direction: column; min-height: 110px; min-width: 0;
+        }
+        .day-cell:hover { background-color: var(--cell-hover); z-index: 2; }
+        .day-cell.today { background-color: var(--today-bg); }
+        
+        .day-cell.other-month { opacity: var(--other-month-opacity); background-color: var(--bg-calendar); }
+        body.dark-theme .day-cell.other-month { background-color: rgba(30, 41, 59, 0.3); }
+
+        /* 批量模式选中样式 */
+        .day-cell.batch-selected {
+            background-color: var(--accent-blue-light) !important;
+            border: 1px solid var(--c-blue);
+        }
+        body.dark-theme .day-cell.batch-selected {
+            background-color: rgba(37, 99, 235, 0.2) !important;
+        }
+
+        /* 删除动画 */
+        .removing-item { animation: fadeOutScale 0.3s ease-out forwards; }
+        @keyframes fadeOutScale { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.5); } }
+
+        .day-header { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 6px; border-radius: 4px; transition: background 0.2s; }
+        .day-header:hover { background-color: rgba(0,0,0,0.03); }
+        .solar-date { font-size: 1.2rem; font-weight: 700; pointer-events: none; }
+        .lunar-date { font-size: 0.8rem; color: var(--text-secondary); pointer-events: none; }
+        .is-weekend .solar-date, .is-weekend .lunar-date { color: var(--c-red); }
+        .is-festival .lunar-date { color: var(--c-blue); font-weight: bold; }
+        .day-cell.today .solar-date {
+            background: var(--c-blue); color: white; width: 28px; height: 28px; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center; margin-left: -4px;
+        }
+        .day-cell.today .lunar-date { color: var(--c-blue); font-weight: bold; }
+
+        .badge {
+            position: absolute; top: 6px; right: 6px; font-size: 0.65rem; color: white; font-weight: bold;
+            width: 18px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; 
+            cursor: context-menu;
+        }
+        .badge.rest { background-color: var(--badge-rest); }
+        .badge.work { background-color: var(--badge-work); }
+        
+        /* 批量模式复选框 */
+        .batch-checkbox {
+            position: absolute; top: 6px; left: 45px;
+            width: 18px; height: 18px; z-index: 10;
+            display: none; accent-color: var(--c-blue); transform: scale(1.1); cursor: pointer;
+            pointer-events: none; 
+        }
+        body.batch-mode .batch-checkbox { display: block; }
+        body.batch-mode .day-cell { cursor: pointer; } 
+        body.batch-mode .event-item { pointer-events: none; opacity: 0.6; }
+
+        /* 事项列表 */
+        .events-list { flex: 1 0 auto;; display: flex; flex-direction: column; gap: 2px; padding: 2px; margin-top: 4px; }
+        .event-item {
+            font-size: 0.85rem; padding: 3px 6px; border-radius: 4px; color: white; 
+            background: var(--c-blue); /* 默认 */
+            opacity: 0.9;
+            cursor: grab; transition: transform 0.1s; display: flex; align-items: baseline; line-height: 1.3;
+            word-break: break-all; white-space: normal; position: relative; 
+            padding-right: 22px;
+            user-select: none;
+            touch-action: none;
+        }
+        .event-item:active { cursor: grabbing; }
+        .event-item:hover { opacity: 1; transform: scale(1.01); z-index: 5; }
+        .event-item.has-desc::after {
+            content: '...'; position: absolute; right: 24px; bottom: 0px; font-size: 0.6rem; opacity: 0.7;
+        }
+        .event-num { opacity: 0.9; font-family: "SimHei", sans-serif; font-weight: 900; margin-right: 6px; font-size: 0.9rem; flex-shrink: 0; }
+        
+        /* 事项删除按钮 (红色背景) */
+        .event-delete-x {
+            position: absolute; right: 0; top: 0; bottom: 0;
+            width: 20px; 
+            background-color: var(--c-red);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 16px; font-weight: bold;
+            cursor: pointer; display: none; z-index: 10;
+            border-top-right-radius: 4px; border-bottom-right-radius: 4px;
+        }
+        .event-delete-x:hover { filter: brightness(0.9); }
+        .event-item:hover .event-delete-x { display: flex; }
+
+        /* --- 弹窗与菜单 --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none;
+            justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(0px);
+        }
+        .modal {
+            background: var(--modal-bg); padding: 24px; border-radius: 12px; width: 380px;
+            box-shadow: 0 20px 50px -10px var(--shadow-color); border: 1px solid var(--border-color); color: var(--text-primary);
+        }
+        .modal h3 { margin-bottom: 10px; font-size: 1.3rem; font-weight: 700; }
+        
+        /* 折叠菜单样式 */
+        .fold-section {
+            background-color: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 15px;
+            overflow: hidden;
+        }
+        .fold-header {
+            padding: 12px 15px; cursor: pointer; color: var(--c-blue); font-weight: bold;
+            display: flex; justify-content: space-between; align-items: center;
+            user-select: none;
+        }
+        .fold-header:hover { background-color: var(--cell-hover); }
+        .fold-header::after { content: '▼'; font-size: 0.8rem; transition: transform 0.2s; }
+        
+        /* 展开时的状态 */
+        .fold-section.expanded .fold-header::after { transform: rotate(180deg); }
+        .fold-content { display: none; padding: 15px; border-top: 1px solid var(--border-color); }
+        .fold-section.expanded .fold-content { display: block; } 
+
+        /* 双栏网格布局 */
+        .display-options-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px 15px;
+        }
+        .option-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; }
+        .switch-input { cursor: pointer; transform: scale(1.2); }
+        /* 透明度滑块样式 */
+        .range-input { width: 100px; cursor: pointer; }
+
+        .modal textarea, .modal input[type="text"] {
+            width: 100%; padding: 10px; margin-bottom: 8px; background: var(--input-bg); border: 1px solid var(--border-color);
+            color: var(--input-text); border-radius: 8px; outline: none; font-family: inherit; font-size: 1rem;
+        }
+        .modal textarea { resize: vertical; }
+        .modal textarea:focus, .modal input:focus { border-color: var(--c-blue); }
+        
+        .color-picker { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+        .color-option { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.2s; }
+        .color-option.active { border-color: var(--text-primary); transform: scale(1.1); }
+        .color-option:hover { transform: scale(1.1); }
+
+        .input-hint { font-size: 0.8rem; color: var(--text-secondary); text-align: left; margin-bottom: 10px; display: block; }
+
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+        .btn-cancel { background: var(--border-color); color: var(--text-primary); }
+        .btn-save { background: var(--c-blue); color: white; }
+        .btn-danger { background: var(--c-red); color: white; }
+        .full-width { width: 100%; margin-bottom: 10px; }
+
+        .about-footer {
+            margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color);
+            text-align: center; font-size: 0.9rem; color: var(--text-secondary); line-height: 1.8;
+        }
+        .about-footer strong { color: var(--text-primary); font-size: 1.1rem; }
+        .about-footer a { color: var(--c-blue); text-decoration: none; font-weight: bold; }
+        .about-footer a:hover { text-decoration: underline; }
+
+        /* 右键菜单 */
+        .context-menu {
+            position: fixed; background: var(--menu-bg); border: 1px solid var(--border-color); box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border-radius: 8px; min-width: 180px; display: none; flex-direction: column; z-index: 2000; padding: 6px 0;
+        }
+        .context-menu-item {
+            padding: 10px 16px; cursor: pointer; font-size: 0.95rem; font-weight: 500;
+            color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .context-menu-item:hover { background: var(--cell-hover); color: var(--c-blue); }
+        .context-menu-item.danger:hover { background: #fee2e2; color: var(--c-red); }
+        .context-menu-divider { height: 1px; background: var(--border-color); margin: 4px 0; }
+        
+        .menu-input {
+            width: 50px; padding: 2px 4px; border: 1px solid var(--border-color); border-radius: 4px; 
+            background: var(--input-bg); color: var(--input-text); text-align: center; font-size: 0.9rem;
+        }
+
+        .quick-color-row { display: flex; gap: 8px; padding: 8px 16px; justify-content: space-between; }
+        .quick-color-dot { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; border: 1px solid rgba(0,0,0,0.1); }
+        .quick-color-dot:hover { transform: scale(1.2); border-color: var(--text-primary); }
+
+        /* 清理下拉菜单 */
+        .clear-menu {
+            position: absolute; top: 100%; right: 0; background: var(--modal-bg);
+            border: 1px solid var(--border-color); border-radius: 8px;
+            box-shadow: 0 10px 25px var(--shadow-color); display: none; flex-direction: column; 
+            z-index: 200; width: 160px; overflow: hidden; margin-top: 8px;
+        }
+        .clear-menu.show { display: flex; }
+        .clear-menu button {
+            border: none; background: transparent; text-align: left; padding: 12px 16px; width: 100%;
+            justify-content: flex-start; border-radius: 0;
+        }
+        .clear-menu button:hover { background: var(--cell-hover); }
+
+        /* 批量模式工具栏 */
+        .batch-toolbar {
+            display: none; align-items: center; gap: 10px; margin-right: 10px;
+        }
+        body.batch-mode .batch-toolbar { display: flex; }
+        body.batch-mode .normal-controls { display: none; }
+        
+        /* 文件模式指示器 */
+        .file-mode-indicator {
+            font-size: 0.8rem; padding: 4px 8px; background: #e0f2fe; color: #0369a1; border-radius: 4px;
+            display: none; align-items: center; gap: 5px; margin-bottom: 10px; text-align: center;
+        }
+        .file-mode-indicator.active { display: flex; justify-content: center; }
+        
+        .file-link-info {
+            font-size: 0.8rem; color: var(--text-secondary); margin-top: 5px; text-align: left;
+        }
+        .file-link-info a { color: var(--c-blue); text-decoration: none; font-weight: bold; }
+        .file-link-info a:hover { text-decoration: underline; }
+
+        /* --- 拖拽排序样式 --- */
+        /* 当拖拽元素经过某个事项上方时，显示上边框，提示将插入到此位置 */
+        .event-item.drag-over {
+            border-top: 2px solid var(--text-primary);
+            margin-top: -2px; /* 防止抖动 */
+            box-shadow: 0 -2px 4px rgba(0,0,0,0.1);
+            z-index: 20;
+        }
+        
+        /* 正在被拖拽的原元素半透明 */
+        .event-item.dragging {
+            opacity: 0.4;
+        }
+
+        /* 拖拽时跟随鼠标的幽灵元素 */
+        .drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.85;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            transform: scale(1.02);
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-left-group">
+        <div class="nav-controls">
+            <button class="year-quick-btn" onclick="changeYear(-1)" title="上一年">«</button>
+            <div class="date-trigger" onclick="toggleDatePopover(event)" id="calendarTitle"></div>
+            <button class="year-quick-btn" onclick="changeYear(1)" title="下一年">»</button>
+            
+            <div class="date-popover" id="datePopover" onclick="event.stopPropagation()">
+                <div class="popover-row">
+                    <input type="number" id="jumpYearInput" class="popover-input" placeholder="年份" onkeydown="checkEnter(event)">
+                    <span class="popover-label">年</span>
+                    <input type="number" id="jumpMonthInput" class="popover-input" placeholder="月份" min="1" max="12" onkeydown="checkEnter(event)">
+                    <span class="popover-label">月</span>
+                </div>
+                <div class="popover-row" style="justify-content: flex-end; margin-top: 5px;">
+                    <button class="btn btn-cancel" style="padding: 6px 12px; font-size: 0.85rem;" onclick="closeDatePopover()">关闭</button>
+                    <button class="btn btn-save" style="padding: 6px 12px; font-size: 0.85rem;" onclick="confirmDateJump()">跳转</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="app-title" id="appTitleDisplay"></div>
+    </div>
+    
+    <div class="controls">
+        <div style="display:flex; gap:4px; margin-right:5px;">
+            <button onclick="performUndo()" id="btnUndo" title="撤销 (Undo)" disabled>↩</button>
+            <button onclick="performRedo()" id="btnRedo" title="重做 (Redo)" disabled>↪</button>
+        </div>
+
+        <div class="batch-toolbar">
+            <span style="font-size: 0.9rem; font-weight: bold; color: var(--c-blue)">多选模式</span>
+            <button onclick="deleteSelectedDates()" style="color: var(--c-red); border-color: var(--c-red)">删除选中</button>
+            <button onclick="toggleBatchMode()">退出</button>
+        </div>
+
+        <div class="normal-controls" style="display:flex; gap:8px;">
+            <button onclick="changeMonth(-1)" title="上个月 (←)">←</button>
+            <button onclick="resetToday()" title="回到今天" class="btn-today">今</button>
+            <button onclick="changeMonth(1)" title="下个月 (→)">→</button>
+            
+            <div style="position: relative;">
+                <button onclick="toggleClearMenu()" title="清理菜单">🗑️ 清理 ▼</button>
+                <div class="clear-menu" id="clearMenu">
+                    <button onclick="toggleBatchMode()">☑️ 多选...</button>
+                    <button onclick="clearEventsRange('day')">清除 本日</button>
+                    <button onclick="clearEventsRange('week')">清除 本周</button>
+                    <button onclick="clearEventsRange('month')">清除 本月</button>
+                    <button onclick="clearEventsRange('year')">清除 本年</button>
+                </div>
+            </div>
+
+            <button onclick="toggleTheme()" title="切换主题">🌗</button>
+            <button onclick="openSettings()" title="设置">⚙️</button>
+        </div>
+    </div>
+</header>
+
+<div class="calendar-container" id="calendarContainer">
+    <div class="weekdays">
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+</div>
+
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <h3 id="modalTitle">添加事项</h3>
+        <textarea id="eventInput" rows="2" placeholder="事项内容 (必填)"></textarea>
+        <textarea id="eventDescInput" rows="2" placeholder="备注信息 (可选)..."></textarea>
+        <div class="color-picker" id="modalColorPicker"></div>
+        <span class="input-hint">提示：按 Enter 保存，Shift + Enter 换行</span>
+        <div class="modal-buttons">
+            <button class="btn btn-danger" id="btnDeleteEvent" style="display:none" onclick="deleteCurrentEvent()">删除</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-cancel" onclick="closeModal('eventModal')">取消</button>
+            <button class="btn btn-save" onclick="saveEvent()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal" style="width: 400px;">
+        <h3>设置</h3>
+        
+        <div id="fileModeStatus" class="file-mode-indicator">
+            <span>📂 当前正在编辑本地文件</span>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <button class="btn btn-save full-width" id="btnLinkFile" onclick="openLocalFile()">📂 自动保存数据到本地文件</button>
+            <p class="autosave-tip" style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5;">请在设备本地新建JSON格式文件，例如 Moonwhite.json，然后点击上方按钮选择文件，后续数据将自动保存到该文件。</p>
+            <div id="fileInfoContainer" class="file-link-info" style="display:none;"></div>
+        </div>
+
+        <!-- 折叠菜单：显示设置 (默认折叠) -->
+        <div class="fold-section" id="displaySettingsSection">
+            <div class="fold-header" onclick="toggleSettingsFold()">
+                👁️ 日历信息显示设置
+            </div>
+            <div class="fold-content">
+                <div class="display-options-grid">
+                    <div class="option-row">
+                        <span>显示农历</span>
+                        <input type="checkbox" class="switch-input" id="checkLunar" onchange="toggleDisplayOption('showLunar')">
+                    </div>
+                    <div class="option-row">
+                        <span>显示节日</span>
+                        <input type="checkbox" class="switch-input" id="checkFestival" onchange="toggleDisplayOption('showFestival')">
+                    </div>
+                    <div class="option-row">
+                        <span>显示节气</span>
+                        <input type="checkbox" class="switch-input" id="checkJieQi" onchange="toggleDisplayOption('showJieQi')">
+                    </div>
+                    <div class="option-row">
+                        <span>显示休/班</span>
+                        <input type="checkbox" class="switch-input" id="checkWorkRest" onchange="toggleDisplayOption('showWorkRest')">
+                    </div>
+                    <div class="option-row" style="grid-column: span 2; justify-content: flex-start; gap: 10px;">
+                        <span>非本月透明度:</span>
+                        <input type="range" class="range-input" min="0" max="100" id="opacitySlider" oninput="updateOpacity(this.value)">
+                        <span id="opacityValue" style="font-family:monospace">0.3</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn btn-cancel full-width" onclick="exportData()">📤 导出数据和配置 (JSON格式)</button>
+        <button class="btn btn-cancel full-width" onclick="document.getElementById('importFile').click()">📥 导入数据和配置</button>
+        <input type="file" id="importFile" accept=".json" hidden onchange="importData(this)">
+        
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid var(--border-color);">
+        <button class="btn btn-danger full-width" onclick="clearAllData()">🗑️ 清空数据和初始化配置</button>
+        <div class="about-footer">
+            <p><strong>月白日程表 Moonwhite</strong></p>
+            <p id="aboutVersionText"></p>
+            <p>作者：IT豪哥</p>
+            <p>官网：<a href="http://www.ithaoge.cn" target="_blank">IT豪哥-电脑教程网</a></p>
+        </div>
+        <div class="modal-buttons">
+            <button class="btn btn-cancel" onclick="closeModal('settingsModal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="exportModal">
+    <div class="modal" style="width: 420px;">
+        <h3>导出数据和配置</h3>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 10px;">
+            当前环境不支持直接下载文件，请点击下方按钮复制内容后，新建并保存为 <code>.json</code> 文件：
+        </p>
+        <textarea id="exportTextArea" rows="10" readonly style="font-family: monospace; font-size: 0.8rem;"></textarea>
+        <div class="modal-buttons">
+            <button class="btn btn-cancel" onclick="closeModal('exportModal')">关闭</button>
+            <button class="btn btn-save" onclick="copyExportText()">📋 复制全部内容</button>
+        </div>
+    </div>
+</div>
+
+<div class="context-menu" id="dayContextMenu">
+    <div class="context-menu-item" onclick="triggerAddEventFromMenu()">➕ 新建事项</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" onclick="copyPrevDay(false)">📄 复制上一日事项</div>
+    <div class="context-menu-item" onclick="copyPrevDay(true)">✂️ 转移上一日事项</div>
+    <div class="context-menu-item danger" onclick="clearEventsRange('day', true)">🗑️ 清除本日事项</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" onclick="setWorkStatus('rest')">设为 "休" <span style="color:var(--badge-rest)">●</span></div>
+    <div class="context-menu-item" onclick="setWorkStatus('work')">设为 "班" <span style="color:var(--badge-work)">●</span></div>
+    <div class="context-menu-item" onclick="setWorkStatus(null)">清除休/班</div>
+    <div class="context-menu-item" onclick="editDayInfo()">修改节日/备注</div>
+</div>
+
+<div class="context-menu" id="eventContextMenu">
+    <div class="quick-color-row" id="quickColorRow"></div>
+    <div class="context-menu-item danger" onclick="deleteEventInstant()">🗑️ 删除事项</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" onclick="copyEventLocal()">📄 复制事项</div>
+    <div class="context-menu-item" onclick="copyEventToWeek()">📅 复制到本周</div>
+    <div class="context-menu-item" onclick="copyEventToMonth()">🗓️ 复制到本月</div>
+    <div class="context-menu-item" onclick="event.stopPropagation()">
+        复制到之后 
+        <input type="number" class="menu-input" id="copyDaysInput" onclick="event.stopPropagation()" onkeydown="handleCopyInputKey(event)">
+        天
+    </div>
+</div>
+
+<script>
+    const APP_VERSION = "v2.1";
+    const COLORS = [
+        { name: 'blue', val: '#2563eb' },
+        { name: 'red', val: '#ef4444' },
+        { name: 'green', val: '#10b981' },
+        { name: 'orange', val: '#f59e0b' },
+        { name: 'purple', val: '#8b5cf6' },
+        { name: 'gray', val: '#64748b' }
+    ];
+    let selectedColor = COLORS[0].val;
+
+    let currentDate = new Date();
+    let eventsData = JSON.parse(localStorage.getItem('calendarEvents')) || {};
+    let customSettings = JSON.parse(localStorage.getItem('calendarSettings')) || {};
+    let appConfig = JSON.parse(localStorage.getItem('calendarConfig')) || { 
+        title: "月白日程表 Moonwhite", theme: "light", initialized: false,
+        showLunar: true, showFestival: true, showJieQi: true, showWorkRest: true,
+        otherMonthOpacity: 0.3
+    };
+
+    let currentSelectedDate = ''; 
+    let editingIndex = null;
+    let contextMenuDate = ''; 
+    let eventContextMenuTarget = null;
+    let justDragged = false;
+    let pointerDragState = null;
+    let isBatchMode = false;
+    let fileHandle = null; 
+
+    const MAX_HISTORY = 20;
+    let undoStack = [];
+    let redoStack = [];
+
+    // --- DB Helper ---
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open('MoonwhiteDB', 1);
+            request.onupgradeneeded = (e) => e.target.result.createObjectStore('handles');
+            request.onsuccess = (e) => resolve(e.target.result);
+            request.onerror = (e) => reject(e);
+        });
+    }
+    async function dbSaveHandle(handle) {
+        const db = await openDB();
+        const tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').put(handle, 'default');
+    }
+    async function dbGetHandle() {
+        const db = await openDB();
+        return new Promise(resolve => {
+            const req = db.transaction('handles', 'readonly').objectStore('handles').get('default');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        });
+    }
+    async function dbClearHandle() {
+        const db = await openDB();
+        const tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').clear();
+    }
+
+    function pushHistory() {
+        const snapshot = JSON.stringify({ events: eventsData, settings: customSettings });
+        undoStack.push(snapshot);
+        if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        redoStack = [];
+        updateUndoRedoButtons();
+    }
+
+    function performUndo() {
+        if (undoStack.length === 0) return;
+        redoStack.push(JSON.stringify({ events: eventsData, settings: customSettings }));
+        const prev = JSON.parse(undoStack.pop());
+        eventsData = prev.events;
+        customSettings = prev.settings;
+        saveAll(); renderCalendar(); updateUndoRedoButtons();
+    }
+
+    function performRedo() {
+        if (redoStack.length === 0) return;
+        undoStack.push(JSON.stringify({ events: eventsData, settings: customSettings }));
+        const next = JSON.parse(redoStack.pop());
+        eventsData = next.events;
+        customSettings = next.settings;
+        saveAll(); renderCalendar(); updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+        document.getElementById('btnUndo').disabled = undoStack.length === 0;
+        document.getElementById('btnRedo').disabled = redoStack.length === 0;
+        document.getElementById('btnUndo').style.opacity = undoStack.length === 0 ? 0.3 : 1;
+        document.getElementById('btnRedo').style.opacity = redoStack.length === 0 ? 0.3 : 1;
+    }
+
+    initApp();
+
+    async function initApp() {
+        updateVersionDisplay();
+        if (appConfig.theme === 'dark') document.body.classList.add('dark-theme');
+        if (!appConfig.initialized) { appConfig.initialized = true; saveConfig(); }
+        
+        if (appConfig.showLunar === undefined) appConfig.showLunar = true;
+        if (appConfig.showFestival === undefined) appConfig.showFestival = true;
+        if (appConfig.showJieQi === undefined) appConfig.showJieQi = true;
+        if (appConfig.showWorkRest === undefined) appConfig.showWorkRest = true;
+        if (appConfig.otherMonthOpacity === undefined) appConfig.otherMonthOpacity = 0.3;
+
+        document.documentElement.style.setProperty('--other-month-opacity', appConfig.otherMonthOpacity);
+
+        renderColorPickers();
+        document.getElementById('eventInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEvent(); }
+        });
+        
+        // 尝试恢复文件句柄
+        const handle = await dbGetHandle();
+        if(handle) {
+            fileHandle = handle;
+            document.getElementById('fileModeStatus').classList.add('active');
+            document.getElementById('fileModeStatus').querySelector('span').innerText = `📂 正在编辑: ${handle.name}`;
+            
+            const infoContainer = document.getElementById('fileInfoContainer');
+            infoContainer.style.display = 'block';
+            infoContainer.innerHTML = `已关联数据文件： <a href="#" onclick="viewLocalFile()">[点击查看文件内容]</a>`;
+            
+            document.getElementById('btnLinkFile').innerText = "📂 重新关联本地文件";
+            document.querySelector('.autosave-tip').style.display = 'none';
+        }
+
+        renderCalendar();
+        updateUndoRedoButtons();
+    }
+
+    function renderColorPickers() {
+        const picker = document.getElementById('modalColorPicker');
+        picker.innerHTML = '';
+        COLORS.forEach(c => {
+            const dot = document.createElement('div');
+            dot.className = 'color-option';
+            dot.style.backgroundColor = c.val;
+            dot.onclick = () => selectColor(c.val, dot);
+            picker.appendChild(dot);
+        });
+        const quickRow = document.getElementById('quickColorRow');
+        quickRow.innerHTML = '';
+        COLORS.forEach(c => {
+            const dot = document.createElement('div');
+            dot.className = 'quick-color-dot';
+            dot.style.backgroundColor = c.val;
+            dot.onclick = () => quickChangeColor(c.val);
+            quickRow.appendChild(dot);
+        });
+    }
+
+    function selectColor(colorVal, el) {
+        selectedColor = colorVal;
+        const options = document.querySelectorAll('#modalColorPicker .color-option');
+        options.forEach(opt => opt.classList.remove('active'));
+        if(el) el.classList.add('active');
+        else {
+            options.forEach(opt => {
+                if(rgb2hex(opt.style.backgroundColor) === colorVal || opt.style.backgroundColor === colorVal) 
+                    opt.classList.add('active');
+            });
+        }
+    }
+    function rgb2hex(rgb) {
+        if (/^#[0-9A-F]{6}$/i.test(rgb)) return rgb;
+        rgb = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+        if (!rgb) return selectedColor;
+        function hex(x) { return ("0" + parseInt(x).toString(16)).slice(-2); }
+        return "#" + hex(rgb[1]) + hex(rgb[2]) + hex(rgb[3]);
+    }
+
+    function updateVersionDisplay() {
+        document.title = `月白日程表 Moonwhite ${APP_VERSION} 作者@IT豪哥`;
+        const titleEl = document.getElementById('appTitleDisplay');
+        titleEl.innerHTML = `<img src="logo.png" alt="Logo" class="app-logo" draggable="false"><span>月白日程表 Moonwhite <span class="version-tag">${APP_VERSION}</span></span>`;
+        const aboutVerEl = document.getElementById('aboutVersionText');
+        if(aboutVerEl) aboutVerEl.innerText = `版本 ${APP_VERSION}`;
+    }
+
+    function normalizeEvent(evt) {
+        if (typeof evt === 'string') return { text: evt, desc: "", color: COLORS[0].val };
+        return evt;
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('daysGrid');
+        grid.innerHTML = '';
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        document.getElementById('calendarTitle').textContent = `${year}年 ${month + 1}月`;
+        document.getElementById('jumpYearInput').value = year;
+        document.getElementById('jumpMonthInput').value = month + 1;
+
+        let firstDay = new Date(year, month, 1).getDay();
+        firstDay = firstDay === 0 ? 6 : firstDay - 1; 
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const prevLastDay = new Date(year, month, 0).getDate();
+        const totalSlots = 42; 
+        let currentDayCount = 1;
+        let nextMonthDayCount = 1;
+
+        for (let i = 0; i < totalSlots; i++) {
+            let cellYear = year, cellMonth = month, cellDay, isOther = false;
+            if (i < firstDay) {
+                cellDay = prevLastDay - (firstDay - i) + 1; cellMonth = month - 1; isOther = true;
+            } else if (currentDayCount <= daysInMonth) {
+                cellDay = currentDayCount++; isOther = false;
+            } else {
+                cellDay = nextMonthDayCount++; cellMonth = month + 1; isOther = true;
+            }
+            const dateObj = new Date(cellYear, cellMonth, cellDay);
+            grid.appendChild(createDayCell(dateObj, isOther));
+        }
+    }
+
+    function createDayCell(dateObj, isOtherMonth) {
+        const dateStr = formatDate(dateObj);
+        const cell = document.createElement('div');
+        cell.className = `day-cell ${isOtherMonth ? 'other-month' : ''}`;
+        cell.id = `cell-${dateStr}`;
+        cell.dataset.date = dateStr;
+
+        if (isToday(dateObj)) cell.classList.add('today');
+
+        // Lunar & Holiday Logic
+        const solar = Solar.fromYmd(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+        const lunar = solar.getLunar();
+        let lunarText = "";
+        let isFestival = false;
+        const settings = customSettings[dateStr] || {};
+        
+        if (settings.label) { 
+            lunarText = settings.label; isFestival = true; 
+        } else {
+            if (appConfig.showFestival) {
+                const festivals = solar.getFestivals();
+                const lunarFestivals = lunar.getFestivals();
+                if (festivals.length > 0) { lunarText = festivals[0]; isFestival = true; }
+                else if (lunarFestivals.length > 0) { lunarText = lunarFestivals[0]; isFestival = true; }
+            }
+            if (!isFestival && appConfig.showJieQi) {
+                const jieQi = lunar.getJieQi();
+                if (jieQi) { lunarText = jieQi; isFestival = true; }
+            }
+            if (!isFestival && appConfig.showLunar) {
+                if (lunar.getDay() === 1) lunarText = lunar.getMonthInChinese() + '月';
+                else lunarText = lunar.getDayInChinese();
+            }
+        }
+
+        if (isFestival) cell.classList.add('is-festival');
+        const weekDay = dateObj.getDay();
+        if (weekDay === 0 || weekDay === 6) cell.classList.add('is-weekend');
+
+        let badgeHtml = '';
+        if (appConfig.showWorkRest) {
+            let workStatus = settings.status;
+            if (!workStatus) {
+                 const holiday = HolidayUtil.getHoliday(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+                 if (holiday) {
+                     workStatus = holiday.isWork() ? 'work' : 'rest';
+                 }
+            }
+            if (workStatus === 'rest') badgeHtml = '<div class="badge rest">休</div>';
+            if (workStatus === 'work') badgeHtml = '<div class="badge work">班</div>';
+        }
+
+        let eventsHtml = '';
+        if (eventsData[dateStr]) {
+            const eventList = eventsData[dateStr];
+            const showIndex = eventList.length > 1;
+            
+            eventList.forEach((evt, index) => {
+                const eventObj = normalizeEvent(evt);
+                const displayHtml = eventObj.text.replace(/\n/g, '<br>');
+                const bgColor = eventObj.color || COLORS[0].val;
+                const hasDescClass = eventObj.desc ? 'has-desc' : '';
+                
+                const eventAttrs = isBatchMode ? '' : `
+                     data-index="${index}"
+                     onpointerdown="handlePointerDown(event, '${dateStr}', ${index})"
+                     onclick="event.stopPropagation(); if (!justDragged) openEditModal('${dateStr}', ${index})"
+                     oncontextmenu="showEventContextMenu(event, '${dateStr}', ${index})"
+                `;
+
+                const deleteBtnHtml = isBatchMode ? '' : `
+                    <div class="event-delete-x" 
+                          onclick="event.stopPropagation(); deleteEventDirect('${dateStr}', ${index})" 
+                          title="删除">×</div>
+                `;
+                
+                const numHtml = showIndex ? `<span class="event-num">${index + 1}.</span>` : '';
+
+                eventsHtml += `
+                    <div class="event-item ${hasDescClass}" 
+                         style="background-color: ${bgColor}"
+                         ${eventAttrs}
+                         title="${eventObj.text + (eventObj.desc ? '\n备注: ' + eventObj.desc : '')}">
+                        ${numHtml}
+                        <span>${displayHtml}</span>
+                        ${deleteBtnHtml}
+                    </div>`;
+            });
+        }
+
+        const headerClick = isBatchMode ? '' : `oncontextmenu="showDayContextMenu(event, '${dateStr}')"`;
+
+        cell.innerHTML = `
+            ${badgeHtml}
+            <div class="day-header" ${headerClick}>
+                <span class="solar-date">${dateObj.getDate()}</span>
+                <span class="lunar-date">${lunarText}</span>
+            </div>
+            <div class="events-list">${eventsHtml}</div>
+        `;
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'batch-checkbox';
+        checkbox.dataset.date = dateStr;
+        cell.appendChild(checkbox);
+
+        if (!isBatchMode) {
+            cell.onclick = (e) => {
+                if (justDragged) return;
+                if (e.target.closest('.day-header')) return;
+                openAddModal(dateStr);
+            };
+            cell.oncontextmenu = (e) => showDayContextMenu(e, dateStr);
+        } else {
+            cell.onclick = (e) => {
+                if(e.target !== checkbox) {
+                    checkbox.checked = !checkbox.checked;
+                }
+                if(checkbox.checked) cell.classList.add('batch-selected');
+                else cell.classList.remove('batch-selected');
+            };
+        }
+
+        return cell;
+    }
+
+    function toggleSettingsFold() {
+        document.getElementById('displaySettingsSection').classList.toggle('expanded');
+    }
+
+    function toggleDisplayOption(key) {
+        if(key === 'showLunar') appConfig.showLunar = document.getElementById('checkLunar').checked;
+        if(key === 'showFestival') appConfig.showFestival = document.getElementById('checkFestival').checked;
+        if(key === 'showJieQi') appConfig.showJieQi = document.getElementById('checkJieQi').checked;
+        if(key === 'showWorkRest') appConfig.showWorkRest = document.getElementById('checkWorkRest').checked;
+        saveConfig();
+        renderCalendar();
+    }
+    
+    function updateOpacity(val) {
+        const percent = val / 100;
+        appConfig.otherMonthOpacity = percent;
+        document.documentElement.style.setProperty('--other-month-opacity', percent);
+        document.getElementById('opacityValue').textContent = val + '%';
+        saveConfig(); 
+    }
+
+    function openSettings() {
+        document.getElementById('checkLunar').checked = appConfig.showLunar;
+        document.getElementById('checkFestival').checked = appConfig.showFestival;
+        document.getElementById('checkJieQi').checked = appConfig.showJieQi;
+        document.getElementById('checkWorkRest').checked = appConfig.showWorkRest;
+        
+        const opVal = Math.round((appConfig.otherMonthOpacity || 0.3) * 100);
+        document.getElementById('opacitySlider').value = opVal;
+        document.getElementById('opacityValue').textContent = opVal + '%';
+
+        openModal('settingsModal');
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.context-menu')) return;
+        if (e.target.closest('.date-trigger') || e.target.closest('.date-popover')) return;
+        if (e.target.closest('.clear-menu') || e.target.innerText.includes('清理 ▼')) return;
+        hideAllContextMenus();
+    });
+
+    function showDayContextMenu(e, dateStr) {
+        if(isBatchMode) return;
+        e.preventDefault(); e.stopPropagation();
+        contextMenuDate = dateStr; hideAllContextMenus();
+        const menu = document.getElementById('dayContextMenu'); positionMenu(menu, e);
+    }
+    
+    function showEventContextMenu(e, dateStr, index) {
+        if(isBatchMode) return;
+        e.preventDefault(); e.stopPropagation();
+        eventContextMenuTarget = { date: dateStr, index: index }; hideAllContextMenus();
+        const menu = document.getElementById('eventContextMenu'); positionMenu(menu, e);
+        document.getElementById('copyDaysInput').value = '';
+    }
+
+    function positionMenu(menu, e) {
+        menu.style.display = 'flex';
+        let x = e.clientX, y = e.clientY;
+        if (x + 200 > window.innerWidth) x -= 200;
+        if (y + 350 > window.innerHeight) y -= 350;
+        menu.style.left = x + 'px'; menu.style.top = y + 'px';
+    }
+    function hideAllContextMenus() {
+        document.getElementById('dayContextMenu').style.display = 'none';
+        document.getElementById('eventContextMenu').style.display = 'none';
+        document.getElementById('datePopover').classList.remove('show');
+        document.getElementById('clearMenu').classList.remove('show');
+    }
+
+    async function animateDeletion(dateStrs, callback) {
+        dateStrs.forEach(dateStr => {
+            const cell = document.getElementById(`cell-${dateStr}`);
+            if(cell) {
+                const items = cell.querySelectorAll('.event-item');
+                items.forEach(item => {
+                    item.classList.add('removing-item');
+                });
+            }
+        });
+        await new Promise(resolve => setTimeout(resolve, 300));
+        callback();
+    }
+
+    function addEventToDate(targetDateStr, eventObj) {
+        if (!eventsData[targetDateStr]) eventsData[targetDateStr] = [];
+        const newEvt = JSON.parse(JSON.stringify(eventObj));
+        eventsData[targetDateStr].push(newEvt);
+    }
+
+    function copyEventLocal() {
+        if (!eventContextMenuTarget) return;
+        pushHistory();
+        const { date, index } = eventContextMenuTarget;
+        const evt = normalizeEvent(eventsData[date][index]);
+        addEventToDate(date, evt);
+        saveEvents(); renderCalendar(); hideAllContextMenus();
+    }
+
+    function copyEventToWeek() {
+        if (!eventContextMenuTarget) return;
+        const { date, index } = eventContextMenuTarget;
+        const evt = normalizeEvent(eventsData[date][index]);
+        let curr = new Date(date);
+        const dayOfWeek = curr.getDay() || 7; 
+        if (dayOfWeek === 7) { alert("今天是周日，本周没有剩余天数了"); hideAllContextMenus(); return; }
+
+        pushHistory();
+        for (let i = dayOfWeek; i < 7; i++) {
+            curr.setDate(curr.getDate() + 1);
+            addEventToDate(formatDate(curr), evt);
+        }
+        saveEvents(); renderCalendar(); hideAllContextMenus();
+    }
+
+    function copyEventToMonth() {
+        if (!eventContextMenuTarget) return;
+        const { date, index } = eventContextMenuTarget;
+        const evt = normalizeEvent(eventsData[date][index]);
+        let curr = new Date(date);
+        const currentMonth = curr.getMonth();
+        curr.setDate(curr.getDate() + 1);
+        if (curr.getMonth() !== currentMonth) { alert("今天是月底，本月没有剩余天数了"); hideAllContextMenus(); return; }
+
+        pushHistory();
+        while (curr.getMonth() === currentMonth) {
+            addEventToDate(formatDate(curr), evt);
+            curr.setDate(curr.getDate() + 1);
+        }
+        saveEvents(); renderCalendar(); hideAllContextMenus();
+    }
+
+    function handleCopyInputKey(e) {
+        if (e.key === 'Enter') {
+            const days = parseInt(e.target.value);
+            if (isNaN(days) || days === 0) return;
+            
+            if (!eventContextMenuTarget) return;
+            pushHistory();
+            const { date, index } = eventContextMenuTarget;
+            const evt = normalizeEvent(eventsData[date][index]);
+            let curr = new Date(date);
+            const direction = days > 0 ? 1 : -1;
+            const count = Math.abs(days);
+
+            for (let i = 0; i < count; i++) {
+                curr.setDate(curr.getDate() + direction);
+                addEventToDate(formatDate(curr), evt);
+            }
+            saveEvents(); renderCalendar(); hideAllContextMenus();
+        }
+    }
+
+    function copyPrevDay(isMove) {
+        if (!contextMenuDate) return;
+        const curr = new Date(contextMenuDate);
+        curr.setDate(curr.getDate() - 1);
+        const prevDateStr = formatDate(curr);
+
+        if (!eventsData[prevDateStr] || eventsData[prevDateStr].length === 0) {
+            alert(`前一天 (${prevDateStr}) 没有事项可操作`);
+            hideAllContextMenus(); return;
+        }
+
+        pushHistory();
+        const prevEvents = eventsData[prevDateStr];
+        if (!eventsData[contextMenuDate]) eventsData[contextMenuDate] = [];
+        eventsData[contextMenuDate] = eventsData[contextMenuDate].concat(JSON.parse(JSON.stringify(prevEvents)));
+
+        if (isMove) {
+            delete eventsData[prevDateStr];
+        }
+        saveEvents(); renderCalendar(); hideAllContextMenus();
+    }
+
+    function toggleBatchMode() {
+        isBatchMode = !isBatchMode;
+        if (isBatchMode) {
+            document.body.classList.add('batch-mode');
+        } else {
+            document.body.classList.remove('batch-mode');
+            document.querySelectorAll('.batch-checkbox').forEach(cb => cb.checked = false);
+            document.querySelectorAll('.batch-selected').forEach(c => c.classList.remove('batch-selected'));
+        }
+        renderCalendar();
+    }
+
+    async function deleteSelectedDates() {
+        const checkboxes = document.querySelectorAll('.batch-checkbox:checked');
+        if (checkboxes.length === 0) { alert("请先选择日期"); return; }
+        
+        const datesToDelete = Array.from(checkboxes).map(cb => cb.dataset.date);
+
+        await animateDeletion(datesToDelete, () => {
+             pushHistory();
+             datesToDelete.forEach(date => {
+                 if (eventsData[date]) delete eventsData[date];
+             });
+             saveEvents();
+             toggleBatchMode();
+        });
+    }
+
+    function toggleClearMenu() {
+        const menu = document.getElementById('clearMenu');
+        menu.classList.toggle('show');
+    }
+
+    async function clearEventsRange(type, fromContextMenu = false) {
+        let targetStr = fromContextMenu ? contextMenuDate : formatDate(currentDate);
+        let datesToDelete = [];
+
+        if (type === 'day') {
+            if (eventsData[targetStr]) datesToDelete.push(targetStr);
+        } else if (type === 'week') {
+            let d = new Date(targetStr);
+            const day = d.getDay() || 7; 
+            d.setDate(d.getDate() - day + 1);
+            for(let i=0; i<7; i++) {
+                datesToDelete.push(formatDate(d));
+                d.setDate(d.getDate() + 1);
+            }
+        } else if (type === 'month') {
+            const prefix = targetStr.substring(0, 7); 
+            Object.keys(eventsData).forEach(k => { if(k.startsWith(prefix)) datesToDelete.push(k); });
+        } else if (type === 'year') {
+            const prefix = targetStr.substring(0, 4); 
+            Object.keys(eventsData).forEach(k => { if(k.startsWith(prefix)) datesToDelete.push(k); });
+        }
+
+        if (datesToDelete.length === 0 && !fromContextMenu) {
+            hideAllContextMenus(); return;
+        }
+
+        hideAllContextMenus();
+
+        await animateDeletion(datesToDelete, () => {
+             pushHistory();
+             datesToDelete.forEach(d => { if(eventsData[d]) delete eventsData[d]; });
+             saveEvents();
+             renderCalendar();
+        });
+    }
+
+    function quickChangeColor(colorVal) {
+        if (!eventContextMenuTarget) return;
+        const { date, index } = eventContextMenuTarget;
+        if (eventsData[date] && eventsData[date][index]) {
+            pushHistory();
+            let evt = normalizeEvent(eventsData[date][index]);
+            evt.color = colorVal;
+            eventsData[date][index] = evt;
+            saveEvents(); renderCalendar();
+        }
+        hideAllContextMenus();
+    }
+
+    function triggerAddEventFromMenu() { openAddModal(contextMenuDate); hideAllContextMenus(); }
+    
+    async function deleteEventInstant() {
+        if (!eventContextMenuTarget) return;
+        const { date, index } = eventContextMenuTarget;
+        hideAllContextMenus();
+
+        const cell = document.getElementById(`cell-${date}`);
+        const items = cell.querySelectorAll('.event-item');
+        if(items[index]) {
+            items[index].classList.add('removing-item');
+            await new Promise(r => setTimeout(r, 300));
+        }
+
+        if (eventsData[date]) {
+            pushHistory();
+            eventsData[date].splice(index, 1);
+            if (eventsData[date].length === 0) delete eventsData[date];
+            saveEvents(); renderCalendar();
+        }
+    }
+
+    async function deleteEventDirect(date, index) {
+        const cell = document.getElementById(`cell-${date}`);
+        const items = cell.querySelectorAll('.event-item');
+        if(items[index]) {
+            items[index].classList.add('removing-item');
+            await new Promise(r => setTimeout(r, 300));
+        }
+
+        if (eventsData[date]) {
+            pushHistory();
+            eventsData[date].splice(index, 1);
+            if (eventsData[date].length === 0) delete eventsData[date];
+            saveEvents(); renderCalendar();
+        }
+    }
+
+    function toggleDatePopover(e) {
+        if(e) e.stopPropagation();
+        const popover = document.getElementById('datePopover');
+        const isShow = popover.classList.contains('show');
+        hideAllContextMenus();
+        if (!isShow) {
+            popover.classList.add('show');
+            document.getElementById('jumpYearInput').value = currentDate.getFullYear();
+            document.getElementById('jumpMonthInput').value = currentDate.getMonth() + 1;
+            document.getElementById('jumpYearInput').focus();
+        } else {
+            popover.classList.remove('show');
+        }
+    }
+    function closeDatePopover() { document.getElementById('datePopover').classList.remove('show'); }
+    function confirmDateJump() {
+        const y = parseInt(document.getElementById('jumpYearInput').value);
+        const m = parseInt(document.getElementById('jumpMonthInput').value);
+        if (isNaN(y) || isNaN(m)) { alert("请输入有效年月"); return; }
+        currentDate = new Date(y, m - 1, 1); renderCalendar(); hideAllContextMenus();
+    }
+    function checkEnter(e) { if (e.key === 'Enter') confirmDateJump(); }
+    
+    document.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); performUndo(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); performRedo(); return; }
+        if (e.key === 'ArrowLeft') changeMonth(-1);
+        if (e.key === 'ArrowRight') changeMonth(1);
+        if (e.key === 'ArrowUp') changeYear(-1);
+        if (e.key === 'ArrowDown') changeYear(1);
+    });
+
+    function openAddModal(dateStr) {
+        currentSelectedDate = dateStr; editingIndex = null;
+        document.getElementById('modalTitle').textContent = `添加 (${dateStr})`;
+        document.getElementById('eventInput').value = '';
+        document.getElementById('eventDescInput').value = '';
+        document.getElementById('btnDeleteEvent').style.display = 'none';
+        selectColor(COLORS[0].val); 
+        openModal('eventModal'); document.getElementById('eventInput').focus();
+    }
+    
+    function openEditModal(dateStr, index) {
+        currentSelectedDate = dateStr; editingIndex = index;
+        document.getElementById('modalTitle').textContent = `编辑 (${dateStr})`;
+        const evt = normalizeEvent(eventsData[dateStr][index]);
+        document.getElementById('eventInput').value = evt.text;
+        document.getElementById('eventDescInput').value = evt.desc || '';
+        selectColor(evt.color || COLORS[0].val);
+        document.getElementById('btnDeleteEvent').style.display = 'block';
+        openModal('eventModal'); document.getElementById('eventInput').focus();
+    }
+
+    function saveEvent() {
+        const text = document.getElementById('eventInput').value.trim();
+        const desc = document.getElementById('eventDescInput').value.trim();
+        if (!eventsData[currentSelectedDate]) eventsData[currentSelectedDate] = [];
+        pushHistory();
+        if (text) {
+            const newEvent = { text: text, desc: desc, color: selectedColor };
+            if (editingIndex === null) eventsData[currentSelectedDate].push(newEvent);
+            else eventsData[currentSelectedDate][editingIndex] = newEvent;
+        } else if (editingIndex !== null) {
+            deleteCurrentEvent(); return;
+        }
+        saveEvents(); renderCalendar(); closeModal('eventModal');
+    }
+
+    function deleteCurrentEvent() {
+        if (confirm('删除此项?')) {
+            pushHistory();
+            eventsData[currentSelectedDate].splice(editingIndex, 1);
+            if (eventsData[currentSelectedDate].length === 0) delete eventsData[currentSelectedDate];
+            saveEvents(); renderCalendar(); closeModal('eventModal');
+        }
+    }
+
+    // --- Pointer 拖拽逻辑（兼容 PakePlus/Tauri 与浏览器） ---
+    function handlePointerDown(e, dateStr, index) {
+        // 仅响应鼠标左键或触摸主指针，且点击删除按钮时不触发拖拽
+        if (e.button !== 0 || e.target.closest('.event-delete-x')) return;
+
+        const itemEl = e.currentTarget;
+        const rect = itemEl.getBoundingClientRect();
+
+        pointerDragState = {
+            date: dateStr,
+            index: index,
+            data: eventsData[dateStr][index],
+            itemEl: itemEl,
+            startX: e.clientX,
+            startY: e.clientY,
+            offsetX: e.clientX - rect.left,
+            offsetY: e.clientY - rect.top,
+            width: rect.width,
+            isDragging: false,
+            ghostEl: null
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        window.addEventListener('pointercancel', handlePointerCancel);
+    }
+
+    function handlePointerMove(e) {
+        if (!pointerDragState) return;
+        // 兜底：若鼠标在窗口外松开导致未捕获 pointerup，直接清理
+        if (e.pointerType === 'mouse' && e.buttons === 0) {
+            cleanupPointerDrag();
+            return;
+        }
+
+        // 移动超过 5px 才正式进入拖拽状态，避免影响正常点击
+        if (!pointerDragState.isDragging) {
+            const dist = Math.hypot(e.clientX - pointerDragState.startX, e.clientY - pointerDragState.startY);
+            if (dist < 5) return;
+
+            pointerDragState.isDragging = true;
+            pointerDragState.itemEl.classList.add('dragging');
+
+            const ghost = pointerDragState.itemEl.cloneNode(true);
+            ghost.classList.remove('dragging');
+            ghost.classList.add('drag-ghost');
+            ghost.style.width = pointerDragState.width + 'px';
+            document.body.appendChild(ghost);
+            pointerDragState.ghostEl = ghost;
+        }
+
+        // 更新跟随元素的坐标
+        const ghost = pointerDragState.ghostEl;
+        ghost.style.left = (e.clientX - pointerDragState.offsetX) + 'px';
+        ghost.style.top = (e.clientY - pointerDragState.offsetY) + 'px';
+
+        // 清除旧的插入提示线并高亮当前悬停目标
+        document.querySelectorAll('.event-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+        const underEl = document.elementFromPoint(e.clientX, e.clientY);
+        const targetItem = underEl ? underEl.closest('.event-item') : null;
+        if (targetItem && targetItem !== pointerDragState.itemEl) {
+            targetItem.classList.add('drag-over');
+        }
+    }
+
+    function handlePointerUp(e) {
+        if (!pointerDragState) return;
+
+        const state = pointerDragState;
+        cleanupPointerDrag();
+
+        if (!state.isDragging) return;
+
+        // 阻止紧随其后的 click 事件误触发编辑或新建弹窗
+        justDragged = true;
+        setTimeout(() => { justDragged = false; }, 50);
+
+        const underEl = document.elementFromPoint(e.clientX, e.clientY);
+        const targetCell = underEl ? underEl.closest('.day-cell') : null;
+        if (!targetCell || !targetCell.dataset.date) return;
+
+        const targetDate = targetCell.dataset.date;
+        const targetItem = underEl.closest('.event-item');
+        const targetIndex = targetItem ? parseInt(targetItem.getAttribute('data-index')) : -1;
+
+        if (state.date === targetDate) {
+            if (targetIndex === state.index) return;
+            if (targetIndex === -1 && state.index === eventsData[state.date].length - 1) return;
+        }
+
+        if (!eventsData[targetDate]) eventsData[targetDate] = [];
+        pushHistory();
+
+        const sourceList = eventsData[state.date];
+        const targetList = eventsData[targetDate];
+        const movingItem = state.data;
+
+        if (state.date === targetDate) {
+            if (targetIndex === -1) {
+                sourceList.splice(state.index, 1);
+                sourceList.push(movingItem);
+            } else {
+                sourceList.splice(state.index, 1);
+                const finalIndex = state.index < targetIndex ? targetIndex - 1 : targetIndex;
+                sourceList.splice(finalIndex, 0, movingItem);
+            }
+        } else {
+            sourceList.splice(state.index, 1);
+            if (sourceList.length === 0) delete eventsData[state.date];
+
+            if (targetIndex !== -1) {
+                targetList.splice(targetIndex, 0, movingItem);
+            } else {
+                targetList.push(movingItem);
+            }
+        }
+
+        saveEvents();
+        renderCalendar();
+    }
+
+    function handlePointerCancel() {
+        cleanupPointerDrag();
+    }
+
+    function cleanupPointerDrag() {
+        if (pointerDragState) {
+            if (pointerDragState.ghostEl) pointerDragState.ghostEl.remove();
+            if (pointerDragState.itemEl) pointerDragState.itemEl.classList.remove('dragging');
+        }
+        document.querySelectorAll('.event-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+        document.querySelectorAll('.event-item.dragging').forEach(el => el.classList.remove('dragging'));
+
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
+        window.removeEventListener('pointercancel', handlePointerCancel);
+        pointerDragState = null;
+    }
+
+    function setWorkStatus(s) {
+        pushHistory();
+        if (!customSettings[contextMenuDate]) customSettings[contextMenuDate] = {};
+        if (s === null) delete customSettings[contextMenuDate].status; else customSettings[contextMenuDate].status = s;
+        saveSettings(); renderCalendar(); hideAllContextMenus();
+    }
+    function editDayInfo() {
+        hideAllContextMenus();
+        setTimeout(() => {
+            const val = prompt("备注:", customSettings[contextMenuDate]?.label || '');
+            if (val !== null) {
+                pushHistory();
+                if (!customSettings[contextMenuDate]) customSettings[contextMenuDate] = {};
+                if (val.trim()) customSettings[contextMenuDate].label = val.trim(); else delete customSettings[contextMenuDate].label;
+                saveSettings(); renderCalendar();
+            }
+        }, 50);
+    }
+
+    // --- 本地文件系统 API ---
+    async function openLocalFile() {
+        if(!confirm("注意：将使用当前数据覆盖选中文件，原文件内容将被清空，请确保文件为新建文件！")) return;
+
+        try {
+            const [handle] = await window.showOpenFilePicker({
+                types: [{ description: 'JSON Files', accept: {'application/json': ['.json']} }]
+            });
+            fileHandle = handle;
+            await dbSaveHandle(handle); // 保存句柄到DB
+            
+            const file = await fileHandle.getFile();
+            let data = {};
+            try {
+                const contents = await file.text();
+                if(contents) data = JSON.parse(contents);
+            } catch(e) { console.log("Empty file"); }
+            
+            if (data.events) eventsData = data.events;
+            if (data.settings) customSettings = data.settings;
+            if (data.config) appConfig = data.config; 
+            
+            document.getElementById('fileModeStatus').classList.add('active');
+            document.getElementById('fileModeStatus').querySelector('span').innerText = `📂 正在编辑: ${file.name}`;
+            
+            const infoContainer = document.getElementById('fileInfoContainer');
+            infoContainer.style.display = 'block';
+            infoContainer.innerHTML = `已关联文件: ${file.name} (浏览器限制无法显示完整路径) <br><a href="#" onclick="viewLocalFile()">[点击查看文件内容]</a>`;
+
+            saveAll(); 
+            initApp(); 
+            closeModal('settingsModal');
+        } catch (err) {
+            console.error(err);
+            if(err.name !== 'AbortError') alert("打开文件失败");
+        }
+    }
+
+    async function saveToLocalFile() {
+        if (!fileHandle) return;
+        try {
+            // 每次写入前检查权限
+            const opts = { mode: 'readwrite' };
+            if ((await fileHandle.queryPermission(opts)) !== 'granted') {
+                if ((await fileHandle.requestPermission(opts)) !== 'granted') return;
+            }
+
+            const writable = await fileHandle.createWritable();
+            const dataToSync = { version: APP_VERSION, events: eventsData, settings: customSettings, config: appConfig };
+            await writable.write(JSON.stringify(dataToSync, null, 2));
+            await writable.close();
+        } catch (err) {
+            console.error("Auto-save failed:", err);
+            alert("自动保存失败，请重新关联文件");
+            document.getElementById('fileModeStatus').classList.remove('active');
+            fileHandle = null;
+        }
+    }
+
+    async function viewLocalFile() {
+        if (!fileHandle) return;
+        const file = await fileHandle.getFile();
+        const url = URL.createObjectURL(file);
+        window.open(url, '_blank');
+    }
+
+async function exportData() {
+        const data = { version: APP_VERSION, events: eventsData, settings: customSettings, config: appConfig };
+        const jsonStr = JSON.stringify(data, null, 2);
+        const fileName = `Moonwhite_${formatDate(new Date())}.json`;
+
+        // 1. 优先使用原生“另存为”文件选择器（Windows PakePlus / Edge / Chrome 原生支持）
+        if (typeof window.showSaveFilePicker === 'function') {
+            try {
+                const handle = await window.showSaveFilePicker({
+                    suggestedName: fileName,
+                    types: [{ description: 'JSON Files', accept: { 'application/json': ['.json'] } }]
+                });
+                const writable = await handle.createWritable();
+                await writable.write(jsonStr);
+                await writable.close();
+                alert('导出成功！');
+                return;
+            } catch (err) {
+                if (err.name === 'AbortError') return; // 用户主动取消保存
+                console.warn('showSaveFilePicker 失败，尝试其他方式:', err);
+            }
+        }
+
+        // 2. 如果 PakePlus 打包时开启了全局 Tauri API（macOS / Linux / Windows 通用）
+        if (window.__TAURI__?.dialog?.save && window.__TAURI__?.fs?.writeTextFile) {
+            try {
+                const filePath = await window.__TAURI__.dialog.save({
+                    defaultPath: fileName,
+                    filters: [{ name: 'JSON', extensions: ['json'] }]
+                });
+                if (!filePath) return; // 用户取消
+                await window.__TAURI__.fs.writeTextFile(filePath, jsonStr);
+                alert('导出成功！');
+                return;
+            } catch (err) {
+                console.warn('Tauri API 导出失败，尝试其他方式:', err);
+            }
+        }
+
+        // 3. 检测是否为无法响应 <a download> 的受限 WebView（如 macOS/Linux Tauri、移动端 WebView）
+        const isInTauri = '__TAURI_INTERNALS__' in window || '__TAURI__' in window;
+        const isMobileWebView = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        if (isInTauri || isMobileWebView) {
+            document.getElementById('exportTextArea').value = jsonStr;
+            openModal('exportModal');
+            return;
+        }
+
+        // 4. 标准浏览器下载（挂载到 body 并延迟释放 URL）
+        try {
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 1000);
+        } catch (err) {
+            document.getElementById('exportTextArea').value = jsonStr;
+            openModal('exportModal');
+        }
+    }
+
+    async function copyExportText() {
+        const textarea = document.getElementById('exportTextArea');
+        try {
+            await navigator.clipboard.writeText(textarea.value);
+            alert('已复制到剪贴板！');
+        } catch (err) {
+            textarea.select();
+            document.execCommand('copy');
+            alert('已复制到剪贴板！');
+        }
+    }
+
+    function importData(input) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                pushHistory();
+                const data = JSON.parse(e.target.result);
+                if (data.events) eventsData = data.events;
+                if (data.settings) customSettings = data.settings;
+                if (data.config) appConfig = data.config;
+                appConfig.initialized = true; 
+                saveAll(); initApp(); alert("导入成功"); closeModal('settingsModal');
+            } catch (err) { alert("文件错误"); }
+        }; reader.readAsText(file); input.value = '';
+    }
+
+    function clearAllData() {
+        if (confirm("确定要清空所有数据并恢复默认配置吗？")) {
+            pushHistory();
+            eventsData = {}; 
+            customSettings = {};
+            appConfig = { 
+                title: "月白日程表 Moonwhite", theme: "light", initialized: true,
+                showLunar: true, showFestival: true, showJieQi: true, showWorkRest: true
+            };
+            fileHandle = null; 
+            dbClearHandle(); // 清除DB
+            document.getElementById('fileModeStatus').classList.remove('active');
+            document.getElementById('fileInfoContainer').style.display = 'none';
+            
+            saveAll(); 
+            initApp();
+            renderCalendar(); 
+            closeModal('settingsModal');
+        }
+    }
+
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function changeMonth(s) { currentDate.setMonth(currentDate.getMonth() + s); renderCalendar(); }
+    function changeYear(s) { currentDate.setFullYear(currentDate.getFullYear() + s); renderCalendar(); }
+    function resetToday() { currentDate = new Date(); renderCalendar(); }
+    function toggleTheme() { document.body.classList.toggle('dark-theme'); appConfig.theme = document.body.classList.contains('dark-theme') ? 'dark' : 'light'; saveConfig(); }
+    function formatDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function isToday(d) { const t = new Date(); return d.toDateString() === t.toDateString(); }
+    function saveEvents() { localStorage.setItem('calendarEvents', JSON.stringify(eventsData)); if(fileHandle) saveToLocalFile(); }
+    function saveSettings() { localStorage.setItem('calendarSettings', JSON.stringify(customSettings)); if(fileHandle) saveToLocalFile(); }
+    function saveConfig() { localStorage.setItem('calendarConfig', JSON.stringify(appConfig)); if(fileHandle) saveToLocalFile(); }
+    function saveAll() { saveEvents(); saveSettings(); saveConfig(); }
+
+    let wheeling = false;
+    document.getElementById('calendarContainer').addEventListener('wheel', (e) => {
+        if (wheeling || e.deltaY === 0) return;
+        wheeling = true; changeMonth(e.deltaY > 0 ? 1 : -1); setTimeout(() => wheeling = false, 300);
+    }, { passive: true });
+
+</script>
+</body>
+</html>
